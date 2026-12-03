@@ -29,6 +29,18 @@ def init_db():
         db.executescript(f.read().decode('utf8'))
 
 
+def ensure_schema(app):
+    """Create the schema on first boot only: unlike init-db, it never wipes existing entries."""
+    with app.app_context():
+        db = get_db()
+        exists = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'entries'"
+        ).fetchone()
+        if exists:
+            return
+        init_db()
+
+
 @click.command('init-db')
 def init_db_command():
     """Clear the existing data and create new tables."""
