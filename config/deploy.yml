@@ -1,0 +1,60 @@
+# Minimalist Daily Journal on the Pantheon VPS with Kamal 2. Secrets are not here: see .kamal/secrets.
+service: diario
+image: diario
+
+servers:
+  web:
+    hosts:
+      - 213.136.85.175
+    options:
+      memory: 256m
+
+ssh:
+  user: deploy
+
+# Kamal's local registry: the image travels to the VPS over an SSH tunnel, no GHCR or tokens.
+registry:
+  server: localhost:5555
+
+builder:
+  arch: amd64
+
+proxy:
+  # Let's Encrypt, so the DNS record must be grey-clouded (DNS only) in Cloudflare.
+  ssl: true
+  host: diario.florescaceres.cl
+  app_port: 8000
+  healthcheck:
+    path: /up
+
+env:
+  secret:
+    - SECRET_KEY
+
+# The SQLite database. Without this volume every deploy would wipe the journal.
+# The host folder must exist and belong to `deploy` (uid 1001) before the first boot.
+volumes:
+  - /home/deploy/diario-data:/data
+
+accessories:
+  # Daily SQLite snapshot to Cloudflare R2 (pantheon-backups/diario/), kept 30 days.
+  # Run it by hand: kamal accessory exec backup --reuse "sh /backup.sh once"
+  backup:
+    image: rclone/rclone:1.70.3
+    host: 213.136.85.175
+    volumes:
+      - /home/deploy/diario-data:/data
+    files:
+      - bin/backup.sh:/backup.sh
+    options:
+      entrypoint: /bin/sh
+    cmd: /backup.sh
+    env:
+      clear:
+        RCLONE_CONFIG_R2_TYPE: s3
+        RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+        RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+      secret:
+        - RCLONE_CONFIG_R2_ENDPOINT
+        - RCLONE_CONFIG_R2_ACCESS_KEY_ID
+        - RCLONE_CONFIG_R2_SECRET_ACCESS_KEY

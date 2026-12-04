@@ -1,0 +1,10 @@
+.git
+.venv
+__pycache__
+*:Zone.Identifier
+.env
+.kamal
+config
+bin
+instance
+test_app.py
